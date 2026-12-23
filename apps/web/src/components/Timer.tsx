@@ -27,9 +27,9 @@ export function TimerBadge({ timerEnd, now, large = false }: { timerEnd: number 
       role="timer"
       aria-live="off"
       aria-label={T.participant.timeLeft(left)}
-      className={`inline-flex items-center justify-center rounded-full bg-black font-bold tabular-nums text-white ${
+      className={`inline-flex items-center justify-center rounded-full font-bold tabular-nums ${
         large ? "h-24 min-w-24 px-6 text-5xl" : "h-12 min-w-12 px-4 text-xl"
-      } ${left <= 5 ? "bg-brand text-black" : ""}`}
+      } ${left <= 5 ? "bg-brand text-black" : "bg-black text-white"}`}
     >
       {left}
     </div>

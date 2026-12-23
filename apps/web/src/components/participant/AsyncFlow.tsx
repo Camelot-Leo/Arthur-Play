@@ -21,11 +21,12 @@ export function AsyncFlow(props: {
   request: Request;
   sending: boolean;
   error: string;
+  errorSlide: string;
 }) {
   const { slides, answered } = props;
-  // Si riparte dalla prima slide interattiva non ancora completata.
+  // Chi inizia vede tutto dalla prima slide; chi riprende riparte dalla prima domanda non completata.
   const firstOpen = slides.findIndex((s) => s.type !== "content" && (answered[s.id] ?? 0) < maxFor(s));
-  const [index, setIndex] = useState(() => (firstOpen === -1 ? slides.length : Math.max(0, firstOpen)));
+  const [index, setIndex] = useState(() => (Object.keys(answered).length === 0 ? 0 : firstOpen === -1 ? slides.length : firstOpen));
   const [feedback, setFeedback] = useState<Record<string, QuizFeedbackData>>({});
 
   if (index >= slides.length) {
@@ -94,7 +95,7 @@ export function AsyncFlow(props: {
                 <AnswerInput slide={slide} onSubmit={onSubmit} disabled={props.sending} />
               </>
             )}
-            {props.error && !done && (
+            {props.error && props.errorSlide === slide.id && !done && (
               <p role="alert" className="font-bold text-brand-ink">
                 {props.error}
               </p>

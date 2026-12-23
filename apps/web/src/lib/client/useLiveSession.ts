@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Socket } from "socket.io-client";
 import { EV, type SlideResults, type ActivityContent, type BoardMessage, type ControlInit, type MissionMessage, type ResultsMessage, type SessionState } from "@arthur/shared";
-import { connectRealtime, emitAck, ticketAuth } from "./realtime";
+import { connectRealtime, emitAck, retryRejected, ticketAuth } from "./realtime";
 
 export type LiveSession = {
   /** Invia un comando della Regia e attende la conferma. */
@@ -56,7 +56,7 @@ export function useLiveSession(sid: string, role: "control" | "projection"): Liv
       if (err.message === "not_found" || err.message === "unauthorized") {
         setS((p) => ({ ...p, ended: true }));
         socket.disconnect();
-      }
+      } else retryRejected(socket);
     });
     socket.on(EV.state, (state: SessionState) => setS((p) => ({ ...p, state, results: p.results?.slideId === state.slide.id ? p.results : null })));
     socket.on(EV.results, (results: ResultsMessage) =>
@@ -73,6 +73,7 @@ export function useLiveSession(sid: string, role: "control" | "projection"): Liv
       socket.disconnect();
     });
     return () => {
+      socket.off();
       socket.disconnect();
     };
   }, [sid, role]);

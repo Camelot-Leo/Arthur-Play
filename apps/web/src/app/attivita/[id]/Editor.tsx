@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AUDIENCES, LIMITS, T, normalizeTags, type ActivityContent, type ActivityMeta, type ActivitySettings, type Slide, type SlideType } from "@arthur/shared";
 import { Footer } from "@/components/Footer";
 import { SlidePreview } from "@/components/editor/SlidePreview";
@@ -47,10 +47,20 @@ export function Editor({ id, initial, initialMeta }: { id: string; initial: Acti
   const [selected, setSelected] = useState(0);
   const current = Math.min(selected, content.slides.length - 1);
 
-  const setSlides = (fn: (s: Slide[]) => Slide[]) => {
-    setContent((c) => ({ ...c, slides: fn(c.slides) }));
-    setStatus("idle");
-  };
+  /** Slide con campi non validi all'ultimo salvataggio (id). */
+  const [invalid, setInvalid] = useState<string[]>([]);
+
+  // Modifiche non salvate: confronto con l'ultima versione salvata (vale anche se si scrive durante il salvataggio).
+  const doc = JSON.stringify([content, audience, tagsText]);
+  const [savedDoc, setSavedDoc] = useState(doc);
+  const dirty = doc !== savedDoc;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const setSlides = (fn: (s: Slide[]) => Slide[]) => setContent((c) => ({ ...c, slides: fn(c.slides) }));
   const updateSlide = (i: number, s: Slide) => setSlides((all) => all.map((x, j) => (j === i ? s : x)));
   const move = (i: number, d: -1 | 1) =>
     setSlides((all) => {
@@ -75,19 +85,29 @@ export function Editor({ id, initial, initialMeta }: { id: string; initial: Acti
         meta: { audience, tags: normalizeTags(tagsText.split(",")) },
       }),
     }).catch(() => null);
+    const body = (await res?.json().catch(() => null)) as { issues?: string[] } | null;
+    const bad = new Set((body?.issues ?? []).map((p) => /^content\.slides\.(\d+)/.exec(p)?.[1]).filter(Boolean).map(Number));
+    setInvalid(content.slides.filter((_, i) => bad.has(i)).map((s) => s.id));
+    if (res?.ok) setSavedDoc(doc);
     setStatus(res?.ok ? "saved" : "error");
   };
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-7xl flex-col">
       <header className="flex items-center justify-between gap-4 px-4 pt-6">
-        <Link href="/attivita" className="underline underline-offset-2">
+        <Link
+          href="/attivita"
+          className="underline underline-offset-2"
+          onClick={(e) => {
+            if (dirty && !confirm(T.editor.leaveConfirm)) e.preventDefault();
+          }}
+        >
           {T.app.back}
         </Link>
         <div className="flex items-center gap-3">
           <span aria-live="polite" className="text-sm">
-            {status === "saved" && T.editor.saved}
-            {status === "error" && <span className="font-bold text-brand-ink">{T.editor.saveError}</span>}
+            {status === "saved" && !dirty && T.editor.saved}
+            {status === "error" && <span className="font-bold text-brand-ink">{T.editor.saveError(content.slides.flatMap((s, i) => (invalid.includes(s.id) ? [i + 1] : [])))}</span>}
           </span>
           <button type="button" className="btn btn-primary" onClick={save} disabled={status === "saving"}>
             {T.editor.save}
@@ -130,10 +150,7 @@ export function Editor({ id, initial, initialMeta }: { id: string; initial: Acti
                       type="radio"
                       className="h-5 w-5 accent-brand"
                       checked={audience === a}
-                      onChange={() => {
-                        setAudience(a);
-                        setStatus("idle");
-                      }}
+                      onChange={() => setAudience(a)}
                     />
                     {T.activities.audience[a]}
                   </label>
@@ -149,10 +166,7 @@ export function Editor({ id, initial, initialMeta }: { id: string; initial: Acti
                     maxLength={400}
                     value={tagsText}
                     aria-describedby={`${fid}-hint`}
-                    onChange={(e) => {
-                      setTagsText(e.target.value);
-                      setStatus("idle");
-                    }}
+                    onChange={(e) => setTagsText(e.target.value)}
                   />
                   <p id={`${fid}-hint`} className="mt-1 text-sm text-muted">
                     {T.editor.tagsHint}
@@ -179,6 +193,7 @@ export function Editor({ id, initial, initialMeta }: { id: string; initial: Acti
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-xl font-semibold">
                     {T.editor.slideN(i + 1)} · {T.slideTypes[s.type]}
+                    {invalid.includes(s.id) && <span className="block text-sm text-brand-ink">{T.editor.slideInvalid}</span>}
                   </h2>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="btn min-h-10 px-3 text-sm" aria-pressed={i === current} onClick={() => setSelected(i)}>
@@ -535,6 +550,11 @@ function NumberField({ label, value, max, onChange }: { label: string; value: nu
 function ImageField({ slide, onChange }: { slide: Extract<Slide, { type: "content" }>; onChange: (s: Slide) => void }) {
   const [error, setError] = useState(false);
   const fid = useId();
+  // Il caricamento richiede qualche secondo: al termine si parte dalla slide com'è in quel momento.
+  const latest = useRef({ slide, onChange });
+  useEffect(() => {
+    latest.current = { slide, onChange };
+  });
   if (slide.image) {
     return (
       <div className="flex flex-col gap-3">
@@ -570,7 +590,7 @@ function ImageField({ slide, onChange }: { slide: Extract<Slide, { type: "conten
           form.append("file", file);
           const res = await fetch("/api/immagini", { method: "POST", body: form }).catch(() => null);
           const body = (await res?.json().catch(() => null)) as { id?: string } | null;
-          if (body?.id) onChange({ ...slide, image: { id: body.id, alt: "" } });
+          if (body?.id) latest.current.onChange({ ...latest.current.slide, image: { id: body.id, alt: "" } });
           else setError(true);
         }}
       />

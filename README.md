@@ -104,6 +104,7 @@ Prima dei test PostgreSQL e Redis devono essere avviati (`pnpm services:start`) 
 
 ```bash
 DATABASE_URL=postgres://arthur:arthur@127.0.0.1:5432/arthur_play_test pnpm db:migrate
+DATABASE_URL=postgres://arthur:arthur@127.0.0.1:5432/arthur_play_test pnpm db:seed
 ```
 
 | Comando | Cosa verifica |
@@ -120,7 +121,7 @@ DATABASE_URL=postgres://arthur:arthur@127.0.0.1:5432/arthur_play_test pnpm db:mi
 - **Tipi di slide**: contenuto, scelta multipla, scala, risposta aperta, word cloud, griglia 2x2, ranking, 100 punti, Q&A anonimo con upvote, quiz a punti (scelta singola o risposta scritta).
 - **Regia**: avanzamento, anteprima della slide successiva, note, mostra/nascondi risultati, blocca/riapri, contatore dei connessi, nascondi singole risposte, segna domande del Q&A come risposte, download PNG del risultato (generato nel browser).
 - **Timer**: la Regia sceglie la durata in secondi, da 5 a 300 (massimo 5 minuti), con +30 s e stop. I quiz hanno un timer proprio (max 120 s) che parte da solo; il facilitatore può disattivarlo (1000 punti per ogni risposta corretta) o allungarlo ×1,5 / ×2 (WCAG 2.2.1).
-- **Quiz**: punteggio 500 + 500 × (tempo residuo / durata), 0 se errata. La soluzione arriva ai telefoni solo a risposte chiuse, insieme all'esito personale.
+- **Quiz**: punteggio 500 + 500 × (tempo residuo / durata), 0 se errata. La soluzione arriva ai telefoni solo a risposte chiuse, insieme all'esito personale. Passando a un'altra slide il quiz con risposte si chiude da solo (si può riaprire).
 - **Squadre** (impostazione dell'attività): 2–8 squadre, assegnazione automatica bilanciata o scelta dal partecipante. Punteggio di squadra = media dei punti dei membri; con le squadre la classifica è solo tra squadre. Podio di squadra a fine attività.
 - **Missione collettiva**: obiettivo comune (percentuale di risposte corrette ai quiz, aggiornata solo a risposte chiuse, oppure numero di risposte), barra condivisa su Proiezione e telefoni, animazione di completamento.
 - **Classifica individuale**: disattivata di default, attivabile per attività (solo senza squadre).
@@ -147,7 +148,6 @@ DATABASE_URL=postgres://arthur:arthur@127.0.0.1:5432/arthur_play_test pnpm db:mi
 | `ap:code:{codice}` | codice → sessione |
 | `ap:s:{sid}:meta`, `:activity`, `:locked` | stato della sessione, snapshot dell'attività, slide bloccate |
 | `ap:s:{sid}:p`, `:nicks` | hash del token → nickname; nickname in uso |
-| `ap:s:{sid}:online` | contatore dei connessi |
 | `ap:s:{sid}:r:{slide}:agg`, `:sub`, `:txt`, `:hidden` | aggregati; conteggio invii per hash del token (blocco doppi invii); testi **senza legame con token o nickname**; voci nascoste |
 | `ap:s:{sid}:r:{slide}:qa`, `:qav`, `:qav:{id}` | domande del Q&A **senza autore**; voti; hash dei token che hanno votato (un voto per domanda) |
 | `ap:s:{sid}:r:{slide}:quiz`, `ap:s:{sid}:score` | esito del quiz e punteggio per hash del token |

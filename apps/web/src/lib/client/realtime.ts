@@ -12,6 +12,8 @@ export function connectRealtime(auth: Auth): Socket {
     path: REALTIME_PATH,
     auth: auth as never,
     transports: ["websocket", "polling"],
+    // Reti scolastiche che bloccano i WebSocket: si passa al polling HTTP.
+    tryAllTransports: true,
     reconnection: true,
     reconnectionDelay: 500,
     reconnectionDelayMax: 5000,
@@ -21,12 +23,25 @@ export function connectRealtime(auth: Auth): Socket {
 
 /** Ticket di 5 minuti per Regia/Proiezione, richiesto a ogni (ri)connessione. */
 export function ticketAuth(sid: string, role: "control" | "projection") {
-  return (cb: (data: object) => void) => {
+  const request = (cb: (data: object) => void) => {
     fetch(`/api/sessioni/${encodeURIComponent(sid)}/ticket?ruolo=${role === "projection" ? "proiezione" : "regia"}`, { cache: "no-store" })
-      .then((r) => r.json())
+      .then((r) => {
+        if (r.status >= 500) throw new Error("web");
+        return r.json();
+      })
       .then((d: { ticket?: string }) => cb({ role, ticket: d.ticket ?? "" }))
-      .catch(() => cb({ role, ticket: "" }));
+      // Sito momentaneamente irraggiungibile: si riprova, la sessione non è finita.
+      .catch(() => setTimeout(() => request(cb), 2000));
   };
+  return request;
+}
+
+/**
+ * Dopo un rifiuto del server in fase di connessione (es. troppe richieste) Socket.IO non
+ * riprova da solo: si ritenta dopo qualche secondo, finché la pagina è aperta.
+ */
+export function retryRejected(socket: Socket) {
+  if (!socket.active) setTimeout(() => socket.listeners("connect").length && socket.connect(), 3000);
 }
 
 export function emitAck<T>(socket: Socket, event: string, payload?: unknown): Promise<T> {

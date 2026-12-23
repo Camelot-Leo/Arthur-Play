@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { EV, LIMITS, T, type Ack, type QaPublicMessage, type QaStateReply } from "@arthur/shared";
 import type { Request } from "./ParticipantApp";
 
@@ -17,18 +17,17 @@ export function QaPanel({ slideId, locked, request, liveItems }: { slideId: stri
   const id = useId();
   const items = liveItems ?? initial;
 
-  useEffect(() => {
-    let alive = true;
-    void request<QaStateReply>(EV.qaState, { slideId }).then((r) => {
-      if (!alive || !r?.ok) return;
-      setInitial(r.items);
-      setVoted(new Set(r.voted));
-      setAsked(r.asked);
-    });
-    return () => {
-      alive = false;
-    };
+  const load = useCallback(async () => {
+    const r = await request<QaStateReply>(EV.qaState, { slideId });
+    if (!r?.ok) return;
+    setInitial(r.items);
+    setVoted(new Set(r.voted));
+    setAsked(r.asked);
   }, [request, slideId]);
+  useEffect(() => {
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
+  }, [load]);
 
   const left = LIMITS.qaQuestionsPerPersonMax - asked;
 
@@ -40,6 +39,8 @@ export function QaPanel({ slideId, locked, request, liveItems }: { slideId: stri
       setAsked(r.asked);
       setText("");
       setMsg(T.participant.qaSent);
+      // A ritmo libero l'elenco non arriva in diretta: si rilegge dopo ogni domanda o voto.
+      if (!liveItems) void load();
     } else setMsg(errorText(r && !r.ok ? r.error : "generic"));
   };
 
@@ -53,7 +54,7 @@ export function QaPanel({ slideId, locked, request, liveItems }: { slideId: stri
         return n;
       });
       setMsg(errorText(r.error));
-    }
+    } else if (!liveItems) void load();
   };
 
   return (

@@ -51,7 +51,8 @@ export function validateAnswer(slide: InteractiveSlide, raw: unknown): AnswerRes
       if (!p.success) return { ok: false };
       const words = p.data.words.map(cleanText).filter((w) => w.length > 0);
       if (words.length === 0 || words.some((w) => w.length > LIMITS.wordMax)) return { ok: false };
-      return { ok: true, value: { words } };
+      // La stessa parola ripetuta dalla stessa persona conta una volta sola.
+      return { ok: true, value: { words: [...new Map(words.map((w) => [wordKey(w), w])).values()] } };
     }
     case "grid": {
       const coord = z.number().int().min(0).max(LIMITS.gridMax);

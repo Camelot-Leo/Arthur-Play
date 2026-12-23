@@ -32,7 +32,8 @@ export const REDACT_PATHS = [
 
 export function safeError(err: unknown) {
   if (!(err instanceof Error)) return { type: typeof err };
-  const stack = (err.stack ?? "").split("\n").slice(1).join("\n");
+  // Il messaggio può occupare più righe (es. "Failed query: …\nparams: …"): si tengono solo i punti di chiamata.
+  const stack = (err.stack ?? "").replace(err.message, "").split("\n").filter((l) => /^\s+at /.test(l)).join("\n");
   return { type: err.name, code: (err as { code?: unknown }).code, stack };
 }
 

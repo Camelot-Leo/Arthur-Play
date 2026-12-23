@@ -21,7 +21,7 @@ import { Footer } from "@/components/Footer";
 import { TimerBadge } from "@/components/Timer";
 import { ContentSlideView, SlideHeading } from "@/components/slides/SlideParts";
 import { clearToken, readToken, saveToken } from "@/lib/client/participant-token";
-import { connectRealtime, emitAck } from "@/lib/client/realtime";
+import { connectRealtime, emitAck, retryRejected } from "@/lib/client/realtime";
 import { MissionBar } from "@/components/game/MissionBar";
 import { TeamBadge } from "@/components/game/TeamBadge";
 import { AnswerInput } from "./Inputs";
@@ -45,6 +45,8 @@ export function ParticipantApp({ code }: { code: string }) {
   const [nickname, setNickname] = useState("");
   const [answered, setAnswered] = useState<Record<string, number>>({});
   const [error, setError] = useState("");
+  /** Slide a cui si riferisce l'errore: cambiando slide il messaggio non resta. */
+  const [errorSlide, setErrorSlide] = useState("");
   const [sending, setSending] = useState(false);
   const socketRef = useRef<Socket | null>(null);
   const [qa, setQa] = useState<QaPublicMessage | null>(null);
@@ -73,29 +75,35 @@ export function ParticipantApp({ code }: { code: string }) {
     socket.on("connect", async () => {
       setOnline(true);
       const token = readToken(code);
-      if (!token) {
-        // A ritmo libero non si chiede il nickname: basta un tocco su "Inizia".
-        const info = await emitAck<InfoReply>(socket, EV.info).catch(() => null);
-        if (info?.ok) setTitle(info.title);
-        setPhase((p) => (p === "connecting" ? (info?.ok && info.mode === "async" ? "asyncIntro" : "nickname") : p));
-        return;
-      }
-      // Riconnessione automatica: il token tecnico riprende la stessa partecipazione.
-      const res = await emitAck<JoinReply>(socket, EV.resume, { token }).catch(() => null);
-      if (res?.ok) {
-        pendingAnswered.current = res.answered;
-        onJoined(res);
-      } else if (res && !res.ok) {
+      if (token) {
+        // Riconnessione automatica: il token tecnico riprende la stessa partecipazione.
+        const res = await emitAck<JoinReply>(socket, EV.resume, { token }).catch(() => null);
+        if (res?.ok) {
+          pendingAnswered.current = res.answered;
+          return onJoined(res);
+        }
+        if (res?.error !== "not_found") {
+          // Errore temporaneo (es. troppe richieste): il token resta valido, si riprova.
+          setOnline(false);
+          socket.disconnect();
+          return retryRejected(socket);
+        }
         clearToken(code);
-        setPhase("nickname");
       }
+      // A ritmo libero non si chiede il nickname: basta un tocco su "Inizia".
+      const info = await emitAck<InfoReply>(socket, EV.info).catch(() => null);
+      if (info?.ok) setTitle(info.title);
+      setPhase((p) => (p === "connecting" || token ? (info?.ok && info.mode === "async" ? "asyncIntro" : "nickname") : p));
     });
     socket.on("disconnect", () => setOnline(false));
     socket.on("connect_error", (err) => {
       if (err.message === "not_found") {
         socket.disconnect();
         setPhase((p) => (p === "live" ? "ended" : "notfound"));
-      } else setOnline(false);
+      } else {
+        setOnline(false);
+        retryRejected(socket);
+      }
     });
     socket.on(EV.state, (st: SessionState) => {
       setState(st);
@@ -113,6 +121,7 @@ export function ParticipantApp({ code }: { code: string }) {
       socket.disconnect();
     });
     return () => {
+      socket.off();
       socket.disconnect();
     };
   }, [code, onJoined]);
@@ -148,6 +157,7 @@ export function ParticipantApp({ code }: { code: string }) {
       return { ok: true, answered: res.answered, feedback: res.feedback };
     }
     if (res && !res.ok && res.error === "already_answered") setAsyncData((d) => (d ? { ...d, answered: { ...d.answered, [slideId]: 99 } } : d));
+    setErrorSlide(slideId);
     setError(errorText(res && !res.ok ? res.error : "generic"));
     return { ok: false };
   };
@@ -165,6 +175,7 @@ export function ParticipantApp({ code }: { code: string }) {
       return true;
     }
     if (res && !res.ok && res.error === "already_answered") setAnswered((a) => ({ ...a, [slideId]: 99 }));
+    setErrorSlide(slideId);
     setError(errorText(res && !res.ok ? res.error : "generic"));
     return false;
   };
@@ -221,7 +232,7 @@ export function ParticipantApp({ code }: { code: string }) {
           </div>
         )}
         {phase === "live" && asyncData && (
-          <AsyncFlow slides={asyncData.slides} answered={asyncData.answered} submit={submitAsync} request={request} sending={sending} error={error} />
+          <AsyncFlow slides={asyncData.slides} answered={asyncData.answered} submit={submitAsync} request={request} sending={sending} error={error} errorSlide={errorSlide} />
         )}
         {phase === "live" && !asyncData && state?.mission && !needsTeam && (
           <div className="mb-5">
@@ -236,7 +247,7 @@ export function ParticipantApp({ code }: { code: string }) {
             answered={answered[state.slide.id] ?? 0}
             onSubmit={submit}
             sending={sending}
-            error={error}
+            error={errorSlide === state.slide.id ? error : ""}
             request={request}
             qa={qa?.slideId === state.slide.id ? qa.items : null}
           />

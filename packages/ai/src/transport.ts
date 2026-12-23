@@ -39,13 +39,19 @@ const supportsEffort = (model: string) => !model.startsWith("claude-haiku-4");
 export function createAnthropicTransport(client = new Anthropic({ maxRetries: 1 })): AiTransport {
   return {
     async structured(req, schema) {
-      const response = await client.messages.parse({
-        model: req.model,
-        max_tokens: req.maxTokens,
-        system: req.system,
-        messages: [{ role: "user", content: req.user }],
-        output_config: { ...(supportsEffort(req.model) ? { effort: req.effort } : {}), format: zodOutputFormat(schema) },
-      });
+      const response = await client.messages
+        .parse({
+          model: req.model,
+          max_tokens: req.maxTokens,
+          system: req.system,
+          messages: [{ role: "user", content: req.user }],
+          output_config: { ...(supportsEffort(req.model) ? { effort: req.effort } : {}), format: zodOutputFormat(schema) },
+        })
+        .catch((err: unknown) => {
+          // L'SDK segnala un JSON troncato o fuori schema con AnthropicError semplice (non APIError).
+          if (err instanceof Anthropic.AnthropicError && !(err instanceof Anthropic.APIError)) throw new AiInvalidOutputError();
+          throw err;
+        });
       if (response.stop_reason === "refusal") throw new AiRefusedError();
       if (response.parsed_output == null) throw new AiInvalidOutputError();
       return response.parsed_output as z.infer<typeof schema>;

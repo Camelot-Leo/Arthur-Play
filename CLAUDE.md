@@ -127,6 +127,18 @@ Senza dipendenze: grafici SVG, export PNG (SVG → canvas), suoni Web Audio, ani
 - Nell'ambiente cloud Chromium usa il proxy per gli host diversi da localhost: per provare un IP locale lanciarlo con `--no-proxy-server`.
 - `playwright.config.ts` usa `/opt/pw-browsers/chromium` solo se esiste, altrimenti il Chromium di `playwright install`.
 
+## Note operative (revisione completa)
+
+- Regressioni in `apps/realtime/test/review.test.ts` e `tests/e2e/review.spec.ts`. Il database di test va migrato **e popolato** (`pnpm db:migrate`, `pnpm db:seed` con `DATABASE_URL` di test), altrimenti falliscono gli e2e sulla moderazione.
+- Connessioni: Socket.IO non riprova da solo dopo un rifiuto del middleware → `retryRejected` (`lib/client/realtime.ts`). Il token del partecipante si cancella solo con `not_found`, mai per errori temporanei. Un ticket non ottenuto per errore di rete o 5xx si richiede, non vale come sessione finita.
+- Connessi = socket nella stanza (`fetchSockets`, tutte le istanze); la chiave `:online` non esiste più. `buildState` riprogramma il timer dopo un riavvio del realtime. Chiusura: seconda cancellazione dopo 2 s per le risposte in volo.
+- Lasciando un quiz con risposte (`goto`), il quiz si blocca e conta per la missione; "Riapri" lo riapre.
+- Temi AI: sempre inviati alla Regia, alla Proiezione solo se mostrati.
+- Moderazione `contains`: a cavallo di uno spazio vale solo da inizio parola ("l'altro ieri" non è filtrato, "c a z z o" sì). Liste vuote nel database → restano attive quelle iniziali.
+- Proiezione: ciò che può crescere sta in `components/live/Fit.tsx`, che rimpicciolisce per non tagliare nulla.
+- Ritmo libero: chi non ha ancora risposto parte dalla prima slide; chi riprende, dalla prima domanda non completata.
+- Editor: `dirty` = confronto con l'ultima versione salvata; l'errore di salvataggio indica le slide da completare.
+
 ## Punti aperti da ricordare
 
 - **Invio email reale** (magic link via SMTP Brevo): non ancora provato, mancano le credenziali. Da trattare in seguito su richiesta dell'utente.

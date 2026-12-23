@@ -146,6 +146,7 @@ export async function submitAnswer(
 const PROJECTION_OPEN_ITEMS = 100;
 const CONTROL_OPEN_ITEMS = 500;
 const WORDS_MAX = 80;
+const CONTROL_WORDS_MAX = 500;
 
 /**
  * Risultati aggregati della slide.
@@ -199,7 +200,7 @@ export async function computeResults(
       let words: WordItem[] = Object.entries(raw).map(([word, c]) => ({ word, count: Number(c), hidden: hiddenSet.has(word) }));
       if (!forControl) words = words.filter((w) => !w.hidden).map(({ word, count }) => ({ word, count }));
       words.sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
-      return { type: "wordcloud", respondents, filtered: forControl ? num("filtered") : 0, words: words.slice(0, WORDS_MAX) };
+      return { type: "wordcloud", respondents, filtered: forControl ? num("filtered") : 0, words: words.slice(0, forControl ? CONTROL_WORDS_MAX : WORDS_MAX) };
     }
     case "grid": {
       const points: Record<string, { x: number; y: number; count: number }> = {};

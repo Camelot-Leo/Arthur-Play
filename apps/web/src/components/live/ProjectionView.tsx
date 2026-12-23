@@ -13,6 +13,7 @@ import { ThemesView } from "@/components/slides/ThemesView";
 import { ContentSlideView, SlideHeading } from "@/components/slides/SlideParts";
 import { sounds, unlockAudio } from "@/lib/client/sounds";
 import { useLiveSession, type LiveSession } from "@/lib/client/useLiveSession";
+import { Fit } from "./Fit";
 import { formatCode, hostOf } from "./format";
 
 const interactive = (s: PublicSlide): s is PublicInteractive => s.type !== "content";
@@ -32,14 +33,15 @@ function useFeedback(live: LiveSession, audioOn: boolean) {
     const p = prev.current;
     const play = audioOn && st.sounds;
     const completed = !!st.mission?.completed;
-    const timers: ReturnType<typeof setTimeout>[] = [];
     if (p.index !== -1) {
       if (play && st.index !== p.index) sounds.whoosh();
       else if (play && st.reveal && !p.reveal) sounds.reveal();
       else if (play && st.locked && !p.locked) sounds.timeUp();
       if (completed && !p.completed) {
         if (play) sounds.fanfare();
-        timers.push(setTimeout(() => setCelebrate(true), 0), setTimeout(() => setCelebrate(false), 4000));
+        // Senza annullarli al prossimo aggiornamento: altrimenti il messaggio resterebbe sullo schermo.
+        setTimeout(() => setCelebrate(true), 0);
+        setTimeout(() => setCelebrate(false), 4000);
       }
       if (play && st.view === "podium" && p.view !== "podium") sounds.fanfare();
       if (st.index === p.index && respondents > p.respondents && Date.now() - p.lastTick > 300) {
@@ -48,7 +50,6 @@ function useFeedback(live: LiveSession, audioOn: boolean) {
       }
     }
     prev.current = { ...p, index: st.index, locked: st.locked, reveal: !!st.reveal, completed, view: st.view, respondents };
-    return () => timers.forEach(clearTimeout);
   }, [st, respondents, audioOn]);
 
   return celebrate;
@@ -96,25 +97,30 @@ export function ProjectionView({ sid, joinBase }: { sid: string; joinBase: strin
           </p>
         </div>
       </header>
-      <main id="contenuto" className="min-h-0 flex-1 overflow-hidden px-[4vw] py-[3vh]">
+      <main id="contenuto" className="flex min-h-0 flex-1 flex-col overflow-hidden px-[4vw] py-[3vh]">
         {view === "podium" && live.board?.teams ? (
           <Podium teams={live.board.teams} />
         ) : view === "leaderboard" && live.board ? (
-          <Leaderboard board={live.board} />
+          <Fit>
+            <Leaderboard board={live.board} />
+          </Fit>
         ) : (
           slide && (
-            <div key={slide.id} className="animate-slide-in flex h-full flex-col gap-[3vh]">
+            <div key={slide.id} className="animate-slide-in flex min-h-0 flex-1 flex-col gap-[3vh]">
               {slide.type === "content" ? (
-                <ContentSlideView slide={slide} size="projection" />
+                <Fit>
+                  <ContentSlideView slide={slide} size="projection" />
+                </Fit>
               ) : (
                 <>
                   <SlideHeading slide={slide} size="projection" />
                   {interactive(slide) && state?.themesVisible && state.resultsVisible && live.results?.slideId === slide.id && live.results.themes ? (
-                    <div className="min-h-0 flex-1 overflow-hidden">
+                    <Fit>
                       <ThemesView themes={live.results.themes} />
-                    </div>
+                    </Fit>
                   ) : interactive(slide) && (
-                    <div className="min-h-0 flex-1 overflow-hidden">
+                    // Risposte aperte e domande: le più recenti (o votate) sono in cima, restano leggibili.
+                    <Fit min={slide.type === "open" || slide.type === "qa" ? 0.7 : undefined}>
                       <Results
                         slide={slide}
                         data={live.results?.slideId === slide.id ? live.results.data : null}
@@ -122,7 +128,7 @@ export function ProjectionView({ sid, joinBase }: { sid: string; joinBase: strin
                         solution={state?.reveal}
                         variant="projection"
                       />
-                    </div>
+                    </Fit>
                   )}
                 </>
               )}

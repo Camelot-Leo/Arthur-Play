@@ -74,7 +74,11 @@ test("Fase 4: ritmo libero con scadenza, risultati aggregati, feedback immediato
   await expect(phone.page.getByRole("heading", { name: "Compito a casa: ascolto" })).toBeVisible();
   await expect(phone.page.getByLabel("Nickname")).toHaveCount(0);
   await phone.page.getByRole("button", { name: "Inizia" }).click();
-  await expect(phone.page.getByText("Slide 2 di 3")).toBeVisible(); // riparte dalla prima domanda aperta
+  // Chi inizia vede anche le slide di contenuto iniziali
+  await expect(phone.page.getByText("Slide 1 di 3")).toBeVisible();
+  await expect(phone.page.getByText("Rispondi con calma.")).toBeVisible();
+  await phone.page.getByRole("button", { name: /Avanti/ }).click();
+  await expect(phone.page.getByText("Slide 2 di 3")).toBeVisible();
   await phone.page.getByText("Molto").click();
   await phone.page.getByRole("button", { name: "Invia" }).click();
   await expect(phone.page.getByText("Risposta inviata. Grazie!")).toBeVisible();

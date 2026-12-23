@@ -24,7 +24,8 @@ export class ModerationStore {
   async refresh(): Promise<void> {
     if (!this.load) return;
     const terms = await this.load();
-    this.set(terms);
+    // Liste vuote = `pnpm db:seed` dimenticato: restano quelle iniziali, il filtro non si spegne in silenzio.
+    if (terms.length) this.set(terms);
   }
 
   isFiltered = (text: string): boolean => this.filter(text);

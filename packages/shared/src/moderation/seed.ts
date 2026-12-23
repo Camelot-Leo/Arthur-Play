@@ -10,7 +10,9 @@ const IT = `
 cazz|contains
 merd|contains
 stronz|contains
-coglion|contains
+coglione
+coglioni
+cogliona
 puttan|contains
 fancul|contains
 vaffa
@@ -39,8 +41,10 @@ frocio
 froci
 ricchion|contains
 terron|contains
-negro
-negra
+negro|word
+negra|word
+negri|word
+negre|word
 mongoloide
 `;
 

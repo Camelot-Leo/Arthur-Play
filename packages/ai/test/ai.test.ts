@@ -4,6 +4,7 @@
  * di sessione, né alcuna risposta filtrata o nascosta.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import Anthropic from "@anthropic-ai/sdk";
 import type { z } from "zod";
 import { DEFAULT_SETTINGS, EV, type ActivityContent } from "@arthur/shared";
 import { K, SEED_TERMS, createSession, signTicket } from "@arthur/shared/server";
@@ -20,6 +21,7 @@ import {
   generateActivity,
   groupThemes,
   withFallbacks,
+  createAnthropicTransport,
   type AiRequest,
   type AiTransport,
 } from "../src";
@@ -257,6 +259,26 @@ describe("modelli di riserva", () => {
     });
     await expect(withFallbacks(transport, chain).structured(req, GenActivitySchema)).rejects.toBeInstanceOf(AiRefusedError);
     expect(requests).toHaveLength(3);
+  });
+});
+
+describe("trasporto reale con rete simulata", () => {
+  it("JSON troncato: output non valido, quindi si passa al modello di riserva", async () => {
+    const models: string[] = [];
+    const client = new Anthropic({
+      apiKey: "finta",
+      maxRetries: 0,
+      fetch: async (_url, init) => {
+        const { model } = JSON.parse(String(init?.body)) as { model: string };
+        models.push(model);
+        const text = model === "b" ? '{"title":"ok","description":"","slides":[]}' : '{"title":"tronc';
+        return Response.json({ id: "m", type: "message", role: "assistant", model, stop_reason: "end_turn", content: [{ type: "text", text }], usage: { input_tokens: 1, output_tokens: 1 } });
+      },
+    });
+    const req: AiRequest = { model: "a", system: "s", user: "u", effort: "medium", maxTokens: 100 };
+    const out = await withFallbacks(createAnthropicTransport(client), ["b"]).structured(req, GenActivitySchema);
+    expect(out.title).toBe("ok");
+    expect(models).toEqual(["a", "b"]);
   });
 });
 

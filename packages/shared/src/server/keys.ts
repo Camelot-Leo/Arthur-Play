@@ -12,8 +12,6 @@ export const K = {
   participants: (sid: string) => `ap:s:{${sid}}:p`,
   /** nickname normalizzati in uso */
   nicks: (sid: string) => `ap:s:{${sid}}:nicks`,
-  /** istanza realtime → partecipanti connessi */
-  online: (sid: string) => `ap:s:{${sid}}:online`,
   /** id delle slide con risposte bloccate */
   locked: (sid: string) => `ap:s:{${sid}}:locked`,
   /** aggregati della slide */

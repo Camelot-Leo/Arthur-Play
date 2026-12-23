@@ -6,7 +6,8 @@
  *
  * Ogni termine ha una modalità:
  * - `contains`: il termine normalizzato è cercato nel testo compattato (senza spazi né
- *   punteggiatura), così "c a z z o" o "c.a.z.z.o" vengono intercettati;
+ *   punteggiatura), così "c a z z o" o "c.a.z.z.o" vengono intercettati. A cavallo di uno
+ *   spazio vale solo se comincia a inizio parola: "l'altro ieri" non contiene "troie";
  * - `word`: il termine deve coincidere con una parola intera normalizzata. Serve per i
  *   termini corti che, compattati, darebbero falsi positivi (es. "ass" dentro "classe").
  */
@@ -61,7 +62,19 @@ export function createFilter(terms: ModerationTerm[]): ModerationFilter {
   return (text: string) => {
     if (!text) return false;
     const c = compact(text);
-    for (const term of contains) if (c.includes(term)) return true;
+    // Per ogni carattere di `c`: fine della parola (separata da spazi) a cui appartiene.
+    const starts = new Set<number>();
+    const endOf: number[] = [];
+    for (const p of text.split(/\s+/).map(compact)) {
+      const start = endOf.length;
+      starts.add(start);
+      for (let i = 0; i < p.length; i++) endOf.push(start + p.length);
+    }
+    for (const term of contains) {
+      for (let i = c.indexOf(term); i !== -1; i = c.indexOf(term, i + 1)) {
+        if (starts.has(i) || i + term.length <= endOf[i]!) return true;
+      }
+    }
     if (whole.size > 0) {
       const ws = words(text);
       for (const w of ws) if (whole.has(w)) return true;

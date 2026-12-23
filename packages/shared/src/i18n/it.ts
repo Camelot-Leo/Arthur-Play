@@ -249,7 +249,10 @@ export const it = {
     remove: "Rimuovi slide",
     save: "Salva",
     saved: "Salvato",
-    saveError: "Impossibile salvare: controlla i campi evidenziati.",
+    leaveConfirm: "Ci sono modifiche non salvate. Uscire senza salvarle?",
+    saveError: (slides: number[]) =>
+      slides.length ? `Non salvato: completa ${slides.length === 1 ? "la slide" : "le slide"} ${slides.join(", ")}.` : "Non salvato: controlla titolo e impostazioni, poi riprova.",
+    slideInvalid: "Mancano dei campi obbligatori (testi, opzioni, risposta corretta o testo alternativo dell'immagine).",
     slideTitle: "Titolo",
     body: "Testo",
     image: "Immagine",

@@ -59,6 +59,9 @@ describe("filtro: casi espliciti", () => {
     "you are an a$$hole",
     "c o g l i o n e",
     "puttanate",
+    "ma che ca zzo",
+    "inc.azzato",
+    "sei un negro",
   ];
   const allowed = [
     "classe",
@@ -73,6 +76,12 @@ describe("filtro: casi espliciti", () => {
     "Lavoro di squadra",
     "Comunicazione efficace",
     "fiducia",
+    "l'altro ieri",
+    "Ci siamo visti in centro ieri",
+    "gli amici mi accogliono",
+    "raccogliono idee",
+    "Montenegro",
+    "temer di sbagliare",
     "",
   ];
   for (const t of blocked) it(`filtra: ${JSON.stringify(t)}`, () => expect(filter(t)).toBe(true));

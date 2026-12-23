@@ -10,6 +10,7 @@ const testEnv = {
   REDIS_URL: process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:6379/14",
   APP_URL: "http://localhost:3000",
   WEB_ORIGIN: "http://localhost:3000",
+  NEXT_PUBLIC_REALTIME_URL: "http://localhost:4000",
   REALTIME_SECRET: "e2e-secret-e2e-secret-e2e-secret-e2e-secret",
   NEXT_TELEMETRY_DISABLED: "1",
   MAIL_CONSOLE: "1",

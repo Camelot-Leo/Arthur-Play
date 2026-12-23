@@ -25,7 +25,8 @@ export function Results(props: {
   if (!data) {
     return <p className={`text-center text-muted ${variant === "projection" ? "text-3xl" : "text-lg"}`}>{T.results.noAnswers}</p>;
   }
-  if (data.respondents === 0) {
+  // In Regia, se tutte le risposte sono state filtrate, si mostra comunque il conteggio.
+  if (data.respondents === 0 && !("filtered" in data && data.filtered > 0)) {
     return <p className={`text-center text-muted ${variant === "projection" ? "text-3xl" : "text-lg"}`}>{T.results.noAnswers}</p>;
   }
   switch (data.type) {

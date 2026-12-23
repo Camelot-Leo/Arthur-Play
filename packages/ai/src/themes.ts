@@ -91,5 +91,7 @@ export async function groupThemes(
 
 /** I temi vivono in Redis con la scadenza della sessione, come ogni altro dato della sessione. */
 export async function saveThemes(redis: Redis, sid: string, slideId: string, themes: Theme[], expiresAt: number) {
+  // Sessione chiusa mentre l'AI rispondeva: niente da salvare.
+  if (!(await redis.exists(K.meta(sid)))) return;
   await redis.set(K.themes(sid, slideId), JSON.stringify(themes), "PXAT", expiresAt);
 }

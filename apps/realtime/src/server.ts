@@ -85,7 +85,6 @@ const cleanNickname = (s: string) => s.replace(/[\u0000-\u001f\u007f]/g, "").rep
 
 export function createRealtimeServer(opts: RealtimeOptions) {
   const { redis, logger, moderation } = opts;
-  const instanceId = randomToken(6);
 
   const io = new Server(opts.httpServer, {
     path: REALTIME_PATH,
@@ -119,6 +118,8 @@ export function createRealtimeServer(opts: RealtimeOptions) {
   async function buildState(sid: string): Promise<{ state: SessionState; meta: SessionMeta; activity: ActivityContent } | null> {
     const [meta, activity] = await Promise.all([getMeta(redis, sid), activityOf(sid)]);
     if (!meta || !activity || meta.status !== "active") return null;
+    // Timer avviato da un'altra istanza o prima di un riavvio: va comunque portato a termine.
+    if (meta.timerEnd && !timers.has(sid)) scheduleTimer(sid, meta.timerEnd);
     const slide = activity.slides[meta.index] ?? activity.slides[0]!;
     const locked = isInteractive(slide) ? await lockedNow(sid, meta, slide.id) : false;
     const state: SessionState = {
@@ -152,8 +153,13 @@ export function createRealtimeServer(opts: RealtimeOptions) {
   async function participantsOnline(sid: string, mode: "live" | "async" = "live"): Promise<number> {
     // A ritmo libero conta chi ha iniziato l'attività (nessun dato individuale, solo il totale).
     if (mode === "async") return redis.hlen(K.participants(sid));
-    const vals = await redis.hvals(K.online(sid));
-    return vals.reduce((a, v) => a + Math.max(0, Number(v)), 0);
+    // Socket davvero collegati (tutte le istanze): un riavvio non lascia conteggi residui.
+    const room = rooms(sid).p;
+    return io
+      .in(room)
+      .fetchSockets()
+      .then((s) => s.length)
+      .catch(() => io.of("/").adapter.rooms.get(room)?.size ?? 0);
   }
 
   async function broadcastState(sid: string) {
@@ -228,10 +234,11 @@ export function createRealtimeServer(opts: RealtimeOptions) {
       computeResults(redis, sid, cur.slide, false, revealed),
       computeResults(redis, sid, cur.slide, true, revealed),
     ]);
-    // Temi AI: solo se il facilitatore li mostra (calcolati dal servizio web sui soli testi visibili).
-    const themes = cur.meta.themesSlide === cur.slide.id ? await readThemes(sid, cur.slide.id) : undefined;
+    // Temi AI (calcolati dal servizio web sui soli testi visibili): sempre in Regia, in Proiezione solo se mostrati.
+    const themes = await readThemes(sid, cur.slide.id);
+    const onScreen = cur.meta.resultsVisible && cur.meta.themesSlide === cur.slide.id;
     io.to(r.ctrl).emit(EV.results, { slideId: cur.slide.id, data: control, themes });
-    io.to(r.screen).emit(EV.results, { slideId: cur.slide.id, data: cur.meta.resultsVisible ? screen : null, themes: cur.meta.resultsVisible ? themes : undefined });
+    io.to(r.screen).emit(EV.results, { slideId: cur.slide.id, data: cur.meta.resultsVisible ? screen : null, themes: onScreen ? themes : undefined });
     // Q&A: l'elenco pubblico (senza autori, senza nascoste né filtrate) va anche ai partecipanti per votare.
     if (screen.type === "qa") io.to(r.p).emit(EV.qa, { slideId: cur.slide.id, items: screen.items.slice(0, QA_PUBLIC_MAX) });
     await flushGame(sid, cur.meta, cur.activity);
@@ -386,8 +393,6 @@ export function createRealtimeServer(opts: RealtimeOptions) {
         if (!socket.data.counted) {
           socket.data.counted = true;
           await socket.join(r.p);
-          const meta = await getMeta(redis, sid);
-          if (meta) await redis.multi().hincrby(K.online(sid), instanceId, 1).pexpireat(K.online(sid), meta.expiresAt).exec();
           broadcastPresence(sid).catch(() => {});
         }
       };
@@ -614,11 +619,7 @@ export function createRealtimeServer(opts: RealtimeOptions) {
 
       socket.on("disconnect", () => {
         if (!socket.data.counted) return;
-        // Decremento solo se la chiave esiste ancora: una sessione chiusa non va ricreata.
-        redis
-          .eval("if redis.call('EXISTS', KEYS[1]) == 1 then return redis.call('HINCRBY', KEYS[1], ARGV[1], -1) end return 0", 1, K.online(sid), instanceId)
-          .then(() => broadcastPresence(sid))
-          .catch(() => {});
+        broadcastPresence(sid).catch(() => {});
       });
       return;
     }
@@ -654,9 +655,9 @@ export function createRealtimeServer(opts: RealtimeOptions) {
       if (slide && isInteractive(slide)) {
         const revealed = slide.type === "quiz" && built.state.locked;
         const data = await computeResults(redis, sid, slide, role === "control", revealed);
-        const themes = built.meta.themesSlide === slide.id ? await readThemes(sid, slide.id) : undefined;
         const visible = role === "control" || built.meta.resultsVisible;
-        socket.emit(EV.results, { slideId: slide.id, data: visible ? data : null, themes: visible ? themes : undefined });
+        const themes = role === "control" || (visible && built.state.themesVisible) ? await readThemes(sid, slide.id) : undefined;
+        socket.emit(EV.results, { slideId: slide.id, data: visible ? data : null, themes });
       }
       if (built.activity.settings.teams?.enabled || built.activity.settings.leaderboard) {
         if (role === "control" || built.meta.view !== "slide") socket.emit(EV.board, await readBoard(redis, sid, built.activity, true));
@@ -681,11 +682,17 @@ export function createRealtimeServer(opts: RealtimeOptions) {
     /**
      * Cambio slide. Sui quiz con timer (se il facilitatore non l'ha disattivato) il timer parte
      * da solo, moltiplicato per il fattore scelto e mai oltre i 5 minuti. Un quiz già chiuso
-     * non riparte, salvo con "Riapri" (`reopen`).
+     * non riparte, salvo con "Riapri" (`reopen`). Lasciando un quiz con risposte il quiz si chiude,
+     * così conta per la missione e tornando indietro si vede la soluzione.
      */
     const goto = async (meta: SessionMeta, activity: ActivityContent, index: number, reopen = false) => {
       const i = Math.max(0, Math.min(activity.slides.length - 1, Math.floor(index)));
       const slide = activity.slides[i]!;
+      const left = activity.slides[meta.index];
+      if (left && left.id !== slide.id && left.type === "quiz" && (await redis.hexists(K.agg(sid, left.id), "n"))) {
+        await redis.multi().sadd(K.locked(sid), left.id).pexpireat(K.locked(sid), meta.expiresAt).exec();
+        await markQuizRevealed(redis, sid, left.id, meta.expiresAt);
+      }
       const m = redis.multi();
       let end: number | null = null;
       const wasLocked = (await redis.sismember(K.locked(sid), slide.id)) === 1;
@@ -870,13 +877,15 @@ export function createRealtimeServer(opts: RealtimeOptions) {
       ack({ ok: true });
       logger.info({ event: "session_closed" }, "sessione chiusa e dati cancellati");
       await endSession(sid);
+      // Seconda passata: una risposta già in lavorazione alla chiusura può aver riscritto una chiave.
+      setTimeout(() => void closeSession(redis, sid).catch((err) => logger.error({ err }, "pulizia dopo la chiusura non riuscita")), 2000);
     });
   });
 
   // Sessioni scadute (TTL Redis): avvisa i client ancora connessi e libera la memoria.
   const sweep = setInterval(async () => {
     try {
-      const sids = new Set<string>();
+      const sids = new Set<string>(activityCache.keys());
       for (const room of io.of("/").adapter.rooms.keys()) {
         const m = /^(.+):(p|screen|ctrl)$/.exec(room);
         if (m) sids.add(m[1]!);
@@ -891,7 +900,6 @@ export function createRealtimeServer(opts: RealtimeOptions) {
 
   return {
     io,
-    instanceId,
     async close() {
       clearInterval(sweep);
       for (const t of timers.values()) clearTimeout(t);
