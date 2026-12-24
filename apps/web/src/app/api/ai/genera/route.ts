@@ -1,5 +1,5 @@
 import { DOCX_MIME, PDF_MIME, extractDocumentText, generateActivity } from "@arthur/ai";
-import { RATE, hit, safeError } from "@arthur/shared/server";
+import { RATE, hit } from "@arthur/shared/server";
 import { activities } from "@arthur/db";
 import { getCurrentUser } from "@/lib/server/auth";
 import { ai, aiErrorCode, aiTransport } from "@/lib/server/ai";
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
     } catch (err) {
       const code = aiErrorCode(err);
       if (code) return fail(400, code);
-      logger().error({ err: safeError(err) }, "generazione AI non riuscita");
+      logger().error({ err }, "generazione AI non riuscita");
       return fail(502, "ai_error");
     }
   });

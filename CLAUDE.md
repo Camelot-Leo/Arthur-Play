@@ -139,6 +139,12 @@ Senza dipendenze: grafici SVG, export PNG (SVG → canvas), suoni Web Audio, ani
 - Ritmo libero: chi non ha ancora risposto parte dalla prima slide; chi riprende, dalla prima domanda non completata.
 - Editor: `dirty` = confronto con l'ultima versione salvata; l'errore di salvataggio indica le slide da completare.
 
+## Note operative (sicurezza pre-lancio)
+
+- Errori del database: `packages/db/src/index.ts` toglie da `DrizzleQueryError` parametri e messaggio di PostgreSQL (Next stampa da solo gli errori delle pagine, fuori da `pino`). Restano query con segnaposto e codice. Test: `packages/db/test/errors.test.ts`.
+- Nei log passare `{ err }`, mai `{ err: safeError(err) }`: il serializer di `pino` applica già `safeError`, due volte cancella ogni informazione.
+- `overrides` in `pnpm-workspace.yaml`: versioni minime sicure di dipendenze indirette. `pnpm audit --prod` deve restare a zero. Restano 3 avvisi moderati solo di sviluppo (`minimatch` via ESLint, `esbuild` via `drizzle-kit`): richiedono versioni maggiori non supportate a monte.
+
 ## Punti aperti da ricordare
 
 - **Invio email reale** (magic link via SMTP Brevo): non ancora provato, mancano le credenziali. Da trattare in seguito su richiesta dell'utente.

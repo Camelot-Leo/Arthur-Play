@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { safeError } from "@arthur/shared/server";
 import { logger } from "./services";
 
 export const json = (data: unknown, status = 200) => NextResponse.json(data, { status });
@@ -10,7 +9,7 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
   try {
     return await fn();
   } catch (err) {
-    logger().error({ err: safeError(err) }, "errore API");
+    logger().error({ err }, "errore API");
     return fail(500, "generic");
   }
 }

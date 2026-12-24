@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { collectThemeInputs, groupThemes, saveThemes } from "@arthur/ai";
 import { moderationTerms } from "@arthur/db";
-import { RATE, getActivity, getMeta, hit, safeError } from "@arthur/shared/server";
+import { RATE, getActivity, getMeta, hit } from "@arthur/shared/server";
 import { getCurrentUser } from "@/lib/server/auth";
 import { ai, aiErrorCode, aiTransport } from "@/lib/server/ai";
 import { fail, handle, json, readJson } from "@/lib/server/http";
@@ -41,7 +41,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ sid: st
     } catch (err) {
       const code = aiErrorCode(err);
       if (code) return fail(400, code);
-      logger().error({ err: safeError(err) }, "temi AI non riusciti");
+      logger().error({ err }, "temi AI non riusciti");
       return fail(502, "ai_error");
     }
   });
