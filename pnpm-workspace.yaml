@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+onlyBuiltDependencies:
+  - sharp
+  - esbuild
+# Versioni minime sicure di dipendenze indirette (pnpm audit). Da togliere quando i pacchetti a monte si aggiornano.
+overrides:
+  engine.io: ^6.6.13
+  ws: ^8.23.0
+  vite: ^8.3.7
+  cross-spawn: ^7.1.1
+  semver@6: ^6.3.2
+  semver@7: ^7.8.6
