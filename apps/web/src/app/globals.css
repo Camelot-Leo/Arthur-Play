@@ -181,3 +181,7 @@ h3 {
 .pulse-once {
   animation: pulse-once 400ms ease-out;
 }
+/* Il selettore di file ha una larghezza propria che esce dagli schermi stretti */
+input[type="file"] {
+  max-width: 100%;
+}

@@ -175,6 +175,7 @@ Con database e Redis avviati, la prima volta:
 docker compose exec postgres createdb -U arthur arthur_play_test    # con Docker
 # (installazione nativa: bash scripts/db-setup.sh)
 DATABASE_URL=postgres://arthur:arthur@127.0.0.1:5432/arthur_play_test pnpm db:migrate
+DATABASE_URL=postgres://arthur:arthur@127.0.0.1:5432/arthur_play_test pnpm db:seed
 ```
 
 Poi:

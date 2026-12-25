@@ -11,6 +11,9 @@ export const it = {
     loading: "Caricamento…",
     back: "Indietro",
     notFound: "Pagina non trovata",
+    serverError: "Qualcosa non ha funzionato",
+    serverErrorHint: "Riprova tra qualche istante.",
+    retry: "Riprova",
     home: "Torna alla pagina iniziale",
   },
   home: {
@@ -337,6 +340,7 @@ export const it = {
     inviteHint: "Riceverà un'email con un link di accesso valido 7 giorni. Non esiste registrazione pubblica.",
     invited: (email: string) => `Invito inviato a ${email}.`,
     exists: "Esiste già un account con questa email.",
+    rateLimited: "Troppi inviti in poco tempo. Attendi qualche minuto.",
     invalid: "Controlla i campi: nome e un'email valida sono obbligatori.",
     library: "Libreria condivisa",
     libraryHint: "Pubblica le tue attività o ritira quelle condivise dalla pagina Libreria.",

@@ -37,7 +37,7 @@ export function InviteForm() {
           setName("");
           setEmail("");
           router.refresh();
-        } else setMsg({ ok: false, text: res.body?.error === "exists" ? T.admin.exists : res.body?.error === "invalid" ? T.admin.invalid : T.errors.generic });
+        } else setMsg({ ok: false, text: ({ exists: T.admin.exists, invalid: T.admin.invalid, rate_limited: T.admin.rateLimited } as Record<string, string>)[res.body?.error ?? ""] ?? T.errors.generic });
       }}
     >
       <h3 id={`${id}-t`} className="text-xl font-semibold">

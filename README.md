@@ -100,6 +100,8 @@ I font Clash Display (titoli) e Satoshi (testo, anche corsivo) sono serviti in s
 
 ## Test
 
+Su ogni PR e su `main` GitHub Actions esegue audit, typecheck, lint, test ed e2e (`.github/workflows/ci.yml`).
+
 Prima dei test PostgreSQL e Redis devono essere avviati (`pnpm services:start`) e il database di test migrato:
 
 ```bash

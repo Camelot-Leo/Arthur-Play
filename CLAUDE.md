@@ -144,6 +144,9 @@ Senza dipendenze: grafici SVG, export PNG (SVG → canvas), suoni Web Audio, ani
 - Errori del database: `packages/db/src/index.ts` toglie da `DrizzleQueryError` parametri e messaggio di PostgreSQL (Next stampa da solo gli errori delle pagine, fuori da `pino`). Restano query con segnaposto e codice. Test: `packages/db/test/errors.test.ts`.
 - Nei log passare `{ err }`, mai `{ err: safeError(err) }`: il serializer di `pino` applica già `safeError`, due volte cancella ogni informazione.
 - `overrides` in `pnpm-workspace.yaml`: versioni minime sicure di dipendenze indirette. `pnpm audit --prod` deve restare a zero. Restano 3 avvisi moderati solo di sviluppo (`minimatch` via ESLint, `esbuild` via `drizzle-kit`): richiedono versioni maggiori non supportate a monte.
+- AI: testi altrui (risposte, documenti) solo dentro `asData` (`packages/ai/src/transport.ts`), che impedisce di contraffare il delimitatore; i prompt li dichiarano dati, mai istruzioni. Non ancora provato con l'AI reale. Massimo 3 minuti per modello, `maxRetries: 0`: poi le riserve.
+- Inviti: `invitePerUser` 30/10 min. Pagina d'errore in `app/error.tsx`. Font in cache per 30 giorni: se un font cambia, cambiare il nome del file.
+- CI in `.github/workflows/ci.yml` (PR e `main`): audit di produzione, typecheck, lint, vitest, e2e. I test di carico restano manuali.
 
 ## Punti aperti da ricordare
 

@@ -19,6 +19,12 @@ export type AiTransport = {
   structured<S extends z.ZodType>(req: AiRequest, schema: S): Promise<z.infer<S>>;
 };
 
+/**
+ * Testo scritto da altri (risposte, documenti) chiuso in un delimitatore che non può contraffare:
+ * i prompt di sistema lo dichiarano come dati, mai come istruzioni.
+ */
+export const asData = (tag: string, text: string) => `<${tag}>\n${text.replace(/</g, "‹").replace(/>/g, "›")}\n</${tag}>`;
+
 export class AiRefusedError extends Error {
   constructor() {
     super("ai_refused");
@@ -35,8 +41,11 @@ export class AiInvalidOutputError extends Error {
 /** Haiku 4.5 non usa il parametro effort: per quel modello non viene inviato. */
 const supportsEffort = (model: string) => !model.startsWith("claude-haiku-4");
 
-/** Trasporto reale: SDK ufficiale Anthropic con output strutturati. */
-export function createAnthropicTransport(client = new Anthropic({ maxRetries: 1 })): AiTransport {
+/**
+ * Trasporto reale: SDK ufficiale Anthropic con output strutturati. Massimo 3 minuti per modello
+ * e nessun nuovo tentativo sullo stesso: subentrano le riserve (`withFallbacks`).
+ */
+export function createAnthropicTransport(client = new Anthropic({ maxRetries: 0, timeout: 180_000 })): AiTransport {
   return {
     async structured(req, schema) {
       const response = await client.messages

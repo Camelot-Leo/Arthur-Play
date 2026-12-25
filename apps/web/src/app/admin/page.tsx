@@ -30,7 +30,7 @@ export default async function AdminPage() {
           <h2 id="facilitatori" className="text-2xl font-semibold">
             {T.admin.users}
           </h2>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="facilitatori">
             <table className="w-full min-w-[32rem] text-left">
               <thead>
                 <tr className="border-b-2 border-black">

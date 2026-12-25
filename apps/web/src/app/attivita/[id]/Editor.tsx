@@ -114,7 +114,7 @@ export function Editor({ id, initial, initialMeta }: { id: string; initial: Acti
           </button>
         </div>
       </header>
-      <div className="grid flex-1 gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)]">
+      <div className="grid flex-1 grid-cols-1 gap-8 px-4 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)]">
         <main id="contenuto" className="flex min-w-0 flex-col gap-6">
           <h1 className="text-3xl font-semibold">{T.editor.title}</h1>
           <Field label={T.editor.activityTitle}>
